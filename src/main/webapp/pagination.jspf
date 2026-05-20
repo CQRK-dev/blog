@@ -1,0 +1,120 @@
+<%--
+  【分页导航组件 - pagination.jspf】
+
+  通俗理解：这个文件就是页面底部的"翻页条"。
+  它不关心你翻的是文章列表还是评论列表，只要给它数据，它就帮你渲染出：
+    [首页] [上一页] 1 ... 4 5 6 ... 10 [下一页] [末页] [GO] 共10页
+
+  使用方式（在其他 JSP 中）：
+    <%@ include file="pagination.jspf" %>
+
+  需要提前在 request 中设置以下属性（由 Servlet 负责设置）：
+    pageBean    → PageBean 对象（包含当前页、总页数等信息）
+    _pgBase     → 基础 URL，如 "/articleList" 或 "/article"
+    _pgQs       → 查询参数，如 "categoryId=3&" 或 "id=123&"
+    _pgNumbers  → 页码列表 List<Integer>，-1 代表省略号
+    _pgParam    → 页码参数名，默认 "page"，评论分页时设为 "commentPage"
+--%>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%
+    // ========== 第一步：从 request 中取出所有需要的数据 ==========
+
+    // 拿到 PageBean 对象，如果为空或只有一页就不显示分页条
+    com.blog.model.PageBean pageBean = (com.blog.model.PageBean) request.getAttribute("pageBean");
+    if (pageBean == null || pageBean.getTotalPage() <= 1) return;
+
+    int cur = pageBean.getCurrentPage();  // 当前第几页
+    int tot = pageBean.getTotalPage();     // 总共多少页
+
+    String baseUrl = (String) request.getAttribute("_pgBase");  // 基础路径
+    String qs = (String) request.getAttribute("_pgQs");          // 固定查询参数
+    java.util.List<Integer> numbers = (java.util.List<Integer>) request.getAttribute("_pgNumbers"); // 页码列表
+
+    // 页码参数名：文章列表用 "page"，评论列表用 "commentPage"
+    String pgParam = (String) request.getAttribute("_pgParam");
+    if (pgParam == null) pgParam = "page";
+    if (baseUrl == null) baseUrl = "";
+    if (qs == null) qs = "";
+
+    // 拼出完整的链接前缀，如 "/articleList?categoryId=3&page="
+    // 后面的数字由循环动态拼接
+    String hrefBase = baseUrl + "?" + qs + pgParam + "=";
+%>
+
+<%-- ========== 第二步：CSS 样式（和页面风格统一的暗色主题）========== --%>
+<style>
+.pg-bar{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:32px;flex-wrap:wrap}
+.pg-bar a,.pg-bar span.pn{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 10px;border-radius:10px;font-size:13px;font-weight:530;text-decoration:none;transition:all .2s ease;font-family:var(--font)}
+.pg-bar a{background:rgba(255,255,255,.04);color:var(--text-secondary);border:1px solid rgba(255,255,255,.06)}
+.pg-bar a:hover{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.15)}
+.pg-bar .off{opacity:.3;pointer-events:none;background:rgba(255,255,255,.04);color:var(--text-secondary);border:1px solid rgba(255,255,255,.06)}
+.pg-bar .pn{background:rgba(255,255,255,.03);color:var(--text-secondary);border:1px solid transparent}
+.pg-bar a.pn:hover{background:rgba(124,111,240,.12);color:#fff}
+.pg-bar .on{background:linear-gradient(135deg,var(--primary),var(--primary-light))!important;color:#fff!important;font-weight:650!important;box-shadow:0 2px 12px rgba(124,111,240,.3)!important;border:1px solid transparent!important}
+.pg-bar .dots{color:var(--text-muted);min-width:28px;text-align:center;font-size:15px;letter-spacing:3px}
+.pg-jmp{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
+.pg-jmp input{width:44px;height:36px;text-align:center;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;transition:all .2s ease}
+.pg-jmp input:focus{border-color:rgba(124,111,240,.5);box-shadow:0 0 0 3px rgba(124,111,240,.1);background:rgba(255,255,255,.06)}
+.pg-jmp button{background:rgba(255,255,255,.04);color:var(--text-secondary);border:1px solid rgba(255,255,255,.08);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 10px;border-radius:10px;font-size:13px;font-weight:530;font-family:var(--font);transition:all .2s ease}
+.pg-jmp button:hover{background:rgba(124,111,240,.12);color:#fff}
+.pg-tip{font-size:12px;color:var(--text-muted);margin-left:8px}
+</style>
+
+<%-- ========== 第三步：渲染分页 HTML ========== --%>
+<div class="pg-bar">
+
+    <%-- 【首页】按钮：当前在第一页时置灰不可点击 --%>
+    <% if (cur <= 1) { %>
+        <span class="off">首页</span>
+    <% } else { %>
+        <a href="<%= hrefBase %>1">首页</a>
+    <% } %>
+
+    <%-- 【上一页】按钮：当前在第一页时置灰 --%>
+    <% if (cur <= 1) { %>
+        <span class="off">上一页</span>
+    <% } else { %>
+        <a href="<%= hrefBase %><%= cur - 1 %>">上一页</a>
+    <% } %>
+
+    <%-- 【页码按钮】：遍历 _pgNumbers 列表 --%>
+    <%-- 列表中的 -1 代表省略号 "..."，其他数字就是可点击的页码 --%>
+    <% if (numbers != null) {
+        for (int n : numbers) {
+            if (n == -1) { %>
+                <%-- 渲染省略号 --%>
+                <span class="dots">...</span>
+            <% } else if (n == cur) { %>
+                <%-- 当前页：高亮显示（渐变色 + 发光） --%>
+                <span class="pn on"><%= n %></span>
+            <% } else { %>
+                <%-- 其他页码：可点击跳转 --%>
+                <a href="<%= hrefBase %><%= n %>" class="pn"><%= n %></a>
+            <% }
+        }
+    } %>
+
+    <%-- 【下一页】按钮：当前在最后一页时置灰 --%>
+    <% if (cur >= tot) { %>
+        <span class="off">下一页</span>
+    <% } else { %>
+        <a href="<%= hrefBase %><%= cur + 1 %>">下一页</a>
+    <% } %>
+
+    <%-- 【末页】按钮：当前在最后一页时置灰 --%>
+    <% if (cur >= tot) { %>
+        <span class="off">末页</span>
+    <% } else { %>
+        <a href="<%= hrefBase %><%= tot %>">末页</a>
+    <% } %>
+
+    <%-- 【跳转输入框】：输入页码后按回车或点击 GO 按钮跳转 --%>
+    <span class="pg-jmp">
+        <input type="text" id="pgJump" value="<%= cur %>"
+               onkeydown="if(event.key==='Enter'){var v=parseInt(this.value);if(v>=1&&v<=<%= tot %>)location.href='<%= hrefBase %>'+v}">
+        <button onclick="var v=parseInt(document.getElementById('pgJump').value);if(v>=1&&v<=<%= tot %>)location.href='<%= hrefBase %>'+v">GO</button>
+    </span>
+
+    <%-- 页码信息：如"共 10 页" --%>
+    <span class="pg-tip">共 <%= tot %> 页</span>
+</div>

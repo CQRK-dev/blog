@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    web.xml — 博客系统的部署描述符
+
+    注意：version 设为 "5.0"（Jakarta EE 9 / Servlet 5.0），而非 6.0。
+    原因：内嵌 Tomcat 10.1.x 的 WebappClassLoader 在解析 web-app_6_0.xsd
+    模式的 web.xml 时，会用 digester 规则去加载 org.apache.tomcat.util.descriptor.web
+    包下的内部类（如 SessionConfig、ErrorPage 等）。这些类属于 tomcat-embed-core
+    jar，但在 Java 模块系统（JPMS）限制下，WebappClassLoader 无法从系统类路径
+    加载这些类，导致 ClassNotFoundException，整个应用被标记为不可用，所有页面
+    返回 500/404。
+
+    降级到 5.0 版本后，解析器不再尝试加载那些内部类，webapp 可以正常启动。
+    listener 元素不受影响，因为 Listener 的规则类在更早的版本就存在，
+    且不依赖 tomcat 内部包。
+-->
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_5_0.xsd"
+         version="5.0"
+         metadata-complete="false">
+
+    <display-name>博客系统</display-name>
+
+    <!-- 应用启动监听器：负责初始化在线人数统计 -->
+    <listener>
+        <listener-class>com.blog.listener.OnlineCountListener</listener-class>
+    </listener>
+
+    <!-- 默认首页：先尝试 /index（走 IndexServlet），不存在则 fallback 到 index.jsp -->
+    <welcome-file-list>
+        <welcome-file>index</welcome-file>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+
+</web-app>
